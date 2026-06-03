@@ -1,515 +1,221 @@
+/**
+ * CONFIGURACIÓN GENERAL DEL SCRIPT
+ * Centraliza selectores, textos de idioma, configuraciones de scroll y tiempos de espera.
+ */
 const PARAMETROS = {
-  language: "es",
-  userName: "@YoSoloYoYmiPers",
+  language: "es", 
+  userName: "@userName en X", 
   ancestor: 6,
   colors: {
-    col_post_01: "yellow",
-    col_post_02: "red",
+    col_post_01: "yellow", 
+    col_post_02: "red",    
   },
-  buscar: {
-    post_elim_caret: `'button[data-testid="caret"]'`,
-    post_dele_caret: `'div[data-testid="Dropdown"]'`,
-    post_to_retweet: `'button[data-testid="retweet"]'`, //Encontrar los que tienen data-testid="retweet"
+  selectores: {
+    caret: 'button[data-testid="caret"]',
+    dropdown: 'div[data-testid="Dropdown"]',
+    confirmDelete: 'button[data-testid="confirmationSheetConfirm"]',
+    cellInner: 'div[data-testid="cellInnerDiv"]',
+    unretweetConfirm: 'div[data-testid="unretweetConfirm"]',
+    retweetConfirm: 'div[data-testid="retweetConfirm"]',
+    retweetBtn: 'button[data-testid="retweet"]',
+    unretweetBtn: 'button[data-testid="unretweet"]',
+    timeline: 'div[data-testid="cellInnerDiv"]' // Usamos el mismo selector para rastrear adiciones
   },
   textToSearch: {
     es: "Eliminar",
     en: "Delete",
   },
   eliminPost: {
-    scrollNumber: 2,
+    scrollNumber: 2, // Ahora representará cuántas cargas/lotes procesar antes de preguntar
   },
+  delays: {
+    clickAccion: 800,         // Optimizado
+    esperaConfirmar: 1200,     // Optimizado
+    esperaProcesamiento: 1500, // Optimizado
+    esperaScroll: 2500         // Tiempo adaptativo mucho menor para reactividad
+  }
 };
 
-function nextPhoto({ photoSecuential = 0, photoGridPos = 0 } = {}) {
-  const elemToFind = `verticalGridItem-${photoSecuential}-profile-grid-${photoGridPos}`;
-  const elemFinded = document
-    .getElementById(elemToFind)
-    .getElementsByTagName("a");
-  if (!elemFinded) {
-    return null;
-  }
-  return elemFinded[0];
-}
+// [MANTENER AQUÍ TUS FUNCIONES DE UTILIDAD: wait, findParent, obtenerTextoMenu, nextPhoto, findUserCaret, findCaretDos, removePhotos]
 
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// ==========================================================
+// --- MÓDULO REACTIVO DE PROCESAMIENTO DE POSTS ------------
+// ==========================================================
 
-function findParent({ node, parentNumber = 1 } = {}) {
-  let i = 1;
-  let parentNode = node.parentNode;
+// Variable global para controlar la instancia del Observer
+let selectorObserver = null;
+let batchCounter = 0;
 
-  if (!parentNode) {
-    return node;
-  }
+/**
+ * Procesa un nodo cellInnerDiv específico de forma aislada.
+ * Desacopla la lógica de lectura del barrido global del documento.
+ */
+async function procesarNodoPost(cellNode, params) {
+  const text = cellNode.textContent;
+  if (!text) return;
 
-  while (i < parentNumber) {
-    i++;
-    parentNode = findParent({ node: parentNode });
-  }
-  return parentNode;
-}
-
-function findUserCaret({
-  userName = "@YoSoloYoYmiPers",
-  color = "yellow",
-  ancestor = 2,
-} = {}) {
-  let userCaret = null;
-  for (const d of document.querySelectorAll('div[data-testid="User-Name"]')) {
-    let text = d.textContent;
-    if (text) {
-      if (text.includes(userName)) {
-        //console.log(text);
-
-        let te = findParent({ node: d, parentNumber: ancestor });
-        //console.log(te);
-        let ta = te.nextElementSibling;
-        ta.style.backgroundColor = color;
-        //console.log(ta);
-        if (ta) {
-          userCaret = ta;
-        }
-      }
+  // Caso 1: Es un Post realizado por el usuario
+  if (text.includes(params.userName)) {
+    console.log("Post propio detectado reactivamente: ", text.substring(0, 60) + "...");
+    const elementsCaret = cellNode.querySelectorAll(PARAMETROS.selectores.caret);
+    if (elementsCaret.length) {
+      elementsCaret[0].style.backgroundColor = params.colors;
+      await ejecuteDelete({
+        userCaret: elementsCaret[0],
+        language: params.language,
+      });
+      await wait(PARAMETROS.delays.clickAccion);
+    }
+  } 
+  // Caso 2: Es un Retweet
+  else if (params.modoRetweet && text.includes("Reposteaste")) {
+    console.log("Retweet detectado reactivamente: ");
+    const elementsButtonUnRetweet = cellNode.querySelectorAll(PARAMETROS.selectores.unretweetBtn);
+    if (elementsButtonUnRetweet.length) {
+      elementsButtonUnRetweet[0].style.backgroundColor = params.colors;
+      await ejecutaDeleteRetweets({
+        unRetweet: elementsButtonUnRetweet[0],
+        language: params.language,
+        color: params.colors
+      });
+      await wait(PARAMETROS.delays.clickAccion);
     }
   }
-  return userCaret;
-}
-
-async function findCaretDos({ userCaret, language = "es" } = {}) {
-  if (language === "es") {
-    textToSearch = "Eliminar";
-  } else {
-    textToSearch = "Delete";
-  }
-
-  //let userCaret = findUserCaret();
-  if (!userCaret) {
-    return null;
-  }
-  //debugger;
-
-  for (const d of userCaret.querySelectorAll('button[data-testid="caret"]')) {
-    d.click();
-    await wait(2000);
-
-    for (const c of document.querySelectorAll('div[data-testid="Dropdown"]')) {
-      const existingText =
-        c.firstChild.getElementsByTagName("div")[1].firstChild.firstChild
-          .innerText;
-      if (existingText.toLowerCase() === textToSearch.toLowerCase()) {
-        c.firstChild.click();
-        await wait(2000);
-        for (const e of document.querySelectorAll(
-          'button[data-testid="confirmationSheetConfirm"]'
-        )) {
-          //console.log(e);
-          e.click();
-        }
-      }
+  // Caso 4: Forzar Re-Retweet (Corrección de estado)
+  else if (params.modoForceRetweet && text.includes("Reposteaste")) {
+    console.log("Forzando re-retweet reactivamente...");
+    const elementsButtonDoRetweet = cellNode.querySelectorAll(PARAMETROS.selectores.retweetBtn);
+    if (elementsButtonDoRetweet.length) {
+      elementsButtonDoRetweet[0].style.backgroundColor = params.colors;
+      await ejecutaDoRetweets({
+        doRetweet: elementsButtonDoRetweet[0],
+        language: params.language,
+        color: params.colors
+      });
+      await wait(PARAMETROS.delays.clickAccion);
     }
   }
 }
 
-async function removePhotos({
-  i = 60,
-  j = 0,
-  language = "es",
-  userName = "@YoSoloYoYmiPers",
-} = {}) {
-  let total = i;
+// [MANTENER AQUÍ TUS FUNCIONES DE EJECUCIÓN AJUSTADAS: ejecutaDeleteRetweets, ejecuteDelete, ejecutaDoRetweets, Confirmar]
 
-  let next = nextPhoto({ photoSecuential: i, photoGridPos: j });
-  while (next) {
-    next.click();
-    next.style.backgroundColor = "yellow";
-    await wait(2000);
-    //debugger;
-    console.log(`Deleting photo ${i} of ${total}`);
-    let userCaret = findUserCaret({ userName });
-    await findCaretDos({ userCaret, language });
-    await wait(2000);
-    //debugger;
+/**
+ * ORQUESTADOR REACTIVO CON MUTATIONOBSERVER
+ * Reemplaza los bucles while infinitos basados en tiempos de scroll rígidos.
+ */
+async function iniciarObservadorReactivo(params) {
+  // Localizar el contenedor principal de la timeline de X
+  const targetNode = document.querySelector('main') || document.body;
+  
+  console.log("Iniciando patrón de reactividad sobre el DOM...");
 
-    i--;
-    next = nextPhoto({ photoSecuential: i, photoGridPos: j });
+  const callbackMutaciones = async (mutationsList) => {
+    let nuevosPostsDetectados = [];
 
-    if (i === 50) {
-      next = null; //termina
-    }
-  }
-}
-
-function listOfElementToSearch({ searchCase }) {
-  if (searchCase === 1) {
-    const elementsToSearch = document.querySelectorAll(
-      'button[data-testid="caret"]'
-    );
-    if (elementsToSearch) {
-      return elementsToSearch;
-    }
-  } else if (searchCase === 2) {
-    const elementsToSearch = document.querySelectorAll(
-      'div[data-testid="Dropdown"]'
-    );
-    if (elementsToSearch) {
-      return elementsToSearch;
-    }
-  } else if (searchCase === 3) {
-    const elementsToSearch = document.querySelectorAll(
-      'button[data-testid="confirmationSheetConfirm"]'
-    );
-    if (elementsToSearch) {
-      return elementsToSearch;
-    }
-  } else if (searchCase === 4) {
-    const elementsToSearch = document.querySelectorAll(
-      'div[data-testid="cellInnerDiv"]'
-    );
-    if (elementsToSearch) {
-      return elementsToSearch;
-    }
-  } else if (searchCase === 5) {
-    const elementsToSearch = document.querySelectorAll(
-      'div[data-testid="unretweetConfirm"]'
-    );
-    if (elementsToSearch) {
-      return elementsToSearch;
-    }
-  } else if (searchCase === 6) {
-    //data-testid="retweetConfirm"
-    const elementsToSearch = document.querySelectorAll(
-      'div[data-testid="retweetConfirm"]'
-    );
-    if (elementsToSearch) {
-      return elementsToSearch;
-    }
-  }
-
-  return null;
-}
-
-async function findUserCaretArray(
-  params = { language, userName, ancestor, color }
-) {
-  let canContinue = false;
-  const elementsCellInnerDiv = listOfElementToSearch({ searchCase: 4 });
-  if (!elementsCellInnerDiv) {
-    return canContinue;
-  }
-  // debugger;
-  try {
-    for (const CellInnerDiv of elementsCellInnerDiv) {
-      let text = CellInnerDiv.textContent;
-      if (text) {
-        if (text.includes(params.userName)) {
-          // Es un Post
-          console.log("User name is: ", text);
-          const elementsCaret = CellInnerDiv.querySelectorAll(
-            'button[data-testid="caret"]'
-          );
-          if (!elementsCaret) {
-            return canContinue;
+    // Filtrar el árbol de mutaciones buscando inserciones de cellInnerDiv
+    for (const mutation of mutationsList) {
+      if (mutation.type === 'childList' && mutation.addedNodes.length) {
+        mutation.addedNodes.forEach(node => {
+          if (node.nodeType === Node.ELEMENT_NODE) {
+            // Si el nodo es directamente el cellInnerDiv o contiene uno
+            if (node.matches(PARAMETROS.selectores.cellInner)) {
+              nuevosPostsDetectados.push(node);
+            } else {
+              const hijosGrid = node.querySelectorAll(PARAMETROS.selectores.cellInner);
+              hijosGrid.forEach(hijo => nuevosPostsDetectados.push(hijo));
+            }
           }
-          elementsCaret[0].style.backgroundColor = params.colors;
-          console.log(elementsCaret[0]);
+        });
+      }
+    }
 
-          await ejecuteDelete({
-            userCaret: elementsCaret[0],
-            language: params.language,
-          });
-          await wait(1000);
-        } else if (text.includes("Reposteaste")) {
-          // Puede ser Reposteaste
-          console.clear();
-          console.log(CellInnerDiv);
-          console.log("Reposteaste?: ", text);
-          const elementsButtonUnRetweet = CellInnerDiv.querySelectorAll(
-            'button[data-testid="unretweet"]'
-          );
-          if (!elementsButtonUnRetweet) {
-            return canContinue;
-          }
-          elementsButtonUnRetweet[0].style.backgroundColor = params.colors;
-          console.log(elementsButtonUnRetweet[0]);
+    // Si se encontraron nuevos elementos en el DOM, se procesan pausando el Observer
+    if (nuevosPostsDetectados.length > 0) {
+      // 1. Pausar la escucha para evitar cascadas reactivas por nuestras propias acciones
+      selectorObserver.disconnect();
+      console.log(`[Reactivo] Procesando lote de ${nuevosPostsDetectados.length} elementos detectados.`);
 
-          canContinue = await ejecutaDeleteRetweets({
-            unRetweet: elementsButtonUnRetweet[0],
-            language: params.language,
-          });
-          await wait(1000);
+      for (const postNode of nuevosPostsDetectados) {
+        await procesarNodoPost(postNode, params);
+      }
+
+      batchCounter++;
+
+      // Evaluar si es momento de solicitar confirmación de bloque al usuario
+      if (batchCounter >= PARAMETROS.eliminPost.scrollNumber) {
+        const continuar = Confirmar({ confirmarCase: "Continuar" });
+        if (continuar === 1) {
+          batchCounter = 0;
+        } else {
+          console.log("Script detenido por el usuario.");
+          location.reload();
+          return;
         }
-      } else {
-        // Si no pertenece quiero poner en 0 ese elemento.
-        console.clear();
-        console.log(CellInnerDiv);
-        console.log("no tiene text ");
       }
-      canContinue = true;
+
+      // 2. Provocar el scroll de manera controlada para forzar a X a renderizar el siguiente lote
+      window.scrollTo(0, document.body.scrollHeight);
+      await wait(PARAMETROS.delays.esperaScroll);
+
+      // 3. Reanudar la observación reactiva en el nuevo estado del DOM
+      activarEscucha();
     }
-  } catch (error) {
-    canContinue = false;
-    console.error(error);
-    // return canContinue;
-  }
+  };
 
-  return canContinue;
-}
+  selectorObserver = new MutationObserver(callbackMutaciones);
 
-async function ejecutaDeleteRetweets(params = { unRetweet, language }) {
-  let canContinue = false;
-
-  try {
-    console.log(`Eliminando retweet`);
-    console.log(params.unRetweet);
-
-    params.unRetweet.click();
-    await wait(3000);
-
-    let elementsUnRetweetConfirm = listOfElementToSearch({ searchCase: 5 });
-    if (!elementsUnRetweetConfirm) {
-      return 0;
-    }
-    console.log(elementsUnRetweetConfirm);
-    for (const c of elementsUnRetweetConfirm) {
-      console.log(c);
-      c.style.backgroundColor = params.color;
-      c.click();
-      await wait(3000);
-    }
-    canContinue = true;
-  } catch (error) {
-    canContinue = false;
-    console.error(error);
-  }
-  return canContinue;
-}
-
-async function ejecuteDelete(params = { userCaret, language }) {
-  if (params.language === "es") {
-    textToSearch = PARAMETROS.textToSearch.es;
-  } else {
-    textToSearch = PARAMETROS.textToSearch.en;
-  }
-
-  //debugger;
-  params.userCaret.click();
-  await wait(1000);
-
-  let elementsToSearch = listOfElementToSearch({ searchCase: 2 });
-  if (!elementsToSearch) {
-    return 0;
-  }
-
-  for (const c of elementsToSearch) {
-    //console.log(c);
-    //debugger;
-    const existingText =
-      c.firstChild.getElementsByTagName("div")[1].firstChild.firstChild
-        .innerText;
-    if (existingText.toLowerCase() === textToSearch.toLowerCase()) {
-      c.firstChild.click();
-      await wait(1000);
-      elementsToSearch = listOfElementToSearch({ searchCase: 3 });
-      if (!elementsToSearch) {
-        return 0;
-      }
-      for (const e of elementsToSearch) {
-        //console.log(e);
-        e.click();
-      }
-    }
-  }
-
-  await wait(2000);
-}
-
-function Confirmar({ confirmarCase }) {
-  let text = "";
-  if (confirmarCase === "Continuar") {
-    text = "¿Desea continuar?";
-  }
-  if (confirm(text) == true) {
-    return 1;
-  }
-  return 0;
-}
-
-async function eliminaPosts(params = { language, userName, ancestor }) {
-  let canContinue = true;
-  let counter = 0;
-
-  while (canContinue) {
-    canContinue = await findUserCaretArray({
-      ...params,
-      colors: PARAMETROS.colors.col_post_01,
+  function activarEscucha() {
+    selectorObserver.observe(targetNode, {
+      childList: true,
+      subtree: true
     });
-    // return 0;
-    // debugger;
-    if (counter === PARAMETROS.eliminPost.scrollNumber) {
-      let wantContinue = Confirmar({ confirmarCase: "Continuar" });
-      if (wantContinue === 1) {
-        counter = 0;
-      } else {
-        canContinue = false;
-        location.reload();
-        return 1;
-      }
+  }
+
+  // Ejecución del primer barrido manual sobre los elementos que ya estaban renderizados al cargar
+  const elementosIniciales = document.querySelectorAll(PARAMETROS.selectores.cellInner);
+  if (elementosIniciales.length) {
+    console.log(`Procesando barrido inicial de ${elementosIniciales.length} elementos.`);
+    for (const nodo of elementosIniciales) {
+      await procesarNodoPost(nodo, params);
     }
     window.scrollTo(0, document.body.scrollHeight);
-    console.log("---------------");
-    //console.log("---scroll--- para counter --- ", counter, " de ", params.eliminPost.scrollNumber);
-    console.log("---scroll--- para counter --- ", counter);
-    console.log("---------------");
-    await wait(10000);
-
-    counter++;
+    await wait(PARAMETROS.delays.esperaScroll);
   }
-  return 1;
+
+  // Encender el motor reactivo
+  activarEscucha();
 }
 
-async function doRetweet(params = { language, userName, ancestor }) {
-  let canContinue = true;
-  let counter = 0;
-
-  while (canContinue) {
-    canContinue = await findUserCaretArrayToRetweet({
-      ...params,
-      colors: PARAMETROS.colors.col_post_02,
-    });
-    // return 0;
-    // debugger;
-    if (counter === PARAMETROS.eliminPost.scrollNumber) {
-      let wantContinue = Confirmar({ confirmarCase: "Continuar" });
-      if (wantContinue === 1) {
-        counter = 0;
-      } else {
-        canContinue = false;
-        location.reload();
-        return 1;
-      }
-    }
-    window.scrollTo(0, document.body.scrollHeight);
-    console.log("---------------");
-    console.log("---scroll--- para counter --- ", counter);
-    console.log("---------------");
-    await wait(10000);
-
-    counter++;
-  }
-  return 1;
-}
-
-async function findUserCaretArrayToRetweet(
-  params = { language, userName, ancestor, color }
-) {
-  let canContinue = false;
-  const elementsCellInnerDiv = listOfElementToSearch({ searchCase: 4 });
-  if (!elementsCellInnerDiv) {
-    return canContinue;
-  }
-  // debugger;
-  try {
-    for (const CellInnerDiv of elementsCellInnerDiv) {
-      let text = CellInnerDiv.textContent;
-      if (text) {
-        if (text.includes(params.userName)) {
-          // Es un Post
-          console.log("User name is: ", text);
-        } else if (text.includes("Reposteaste")) {
-          // Puede ser Reposteaste
-          console.clear();
-          console.log(CellInnerDiv);
-          console.log("Reposteaste?: ", text);
-          const elementsButtonDoRetweet = CellInnerDiv.querySelectorAll(
-            'button[data-testid="retweet"]'
-          );
-          if (!elementsButtonDoRetweet) {
-            return canContinue;
-          }
-          elementsButtonDoRetweet[0].style.backgroundColor = params.colors;
-          console.log(elementsButtonDoRetweet[0]);
-
-          canContinue = await ejecutaDoRetweets({
-            doRetweet: elementsButtonDoRetweet[0],
-            language: params.language,
-          });
-          await wait(1000);
-        }
-      } else {
-        // Si no pertenece quiero poner en 0 ese elemento.
-        console.clear();
-        console.log(CellInnerDiv);
-        console.log("no tiene text ");
-      }
-      canContinue = true;
-    }
-  } catch (error) {
-    canContinue = false;
-    console.error(error);
-    // return canContinue;
-  }
-
-  return canContinue;
-}
-
-async function ejecutaDoRetweets(params = { doRetweet, language }) {
-  let canContinue = false;
-
-  try {
-    console.log(`Ejecutando retweet`);
-    console.log(params.doRetweet);
-
-    params.doRetweet.click();
-    await wait(3000);
-
-    let elementsDoRetweetConfirm = listOfElementToSearch({ searchCase: 6 });
-    if (!elementsDoRetweetConfirm) {
-      return 0;
-    }
-    console.log(elementsDoRetweetConfirm);
-    for (const c of elementsDoRetweetConfirm) {
-      console.log(c);
-      c.style.backgroundColor = params.color;
-      c.click();
-      await wait(3000);
-    }
-    canContinue = true;
-  } catch (error) {
-    canContinue = false;
-    console.error(error);
-  }
-  return canContinue;
-}
+// ==========================================
+// --- ORQUESTADOR PRINCIPAL (MAIN) ---------
+// ==========================================
 
 async function main({ i = 1 }) {
+  const parametrosPasar = {
+    language: PARAMETROS.language,
+    userName: PARAMETROS.userName,
+    ancestor: PARAMETROS.ancestor,
+    colors: PARAMETROS.colors.col_post_01,
+    modoRetweet: false,
+    modoForceRetweet: false
+  };
+
   if (i === 1) {
-    //removePhotos();
-    await removePhotos({ i: 25, j: 0, language: "es" });
+    // Las fotos mantienen su indexación predictiva (sección nativa diferente)
+    await removePhotos({ i: 25, j: 0, language: PARAMETROS.language, userName: PARAMETROS.userName });
   }
   if (i === 2) {
-    await eliminaPosts({
-      language: PARAMETROS.language,
-      userName: PARAMETROS.userName,
-      ancestor: PARAMETROS.ancestor,
-    });
-  }
-  if (i === 3) {
-    // await removeRetweets({
-    //   language: PARAMETROS.language,
-    //   userName: PARAMETROS.userName,
-    //   ancestor: PARAMETROS.ancestor,
-    // });
+    // Configuración para eliminación normal de Posts y Retweets
+    parametrosPasar.modoRetweet = true;
+    await iniciarObservadorReactivo(parametrosPasar);
   }
   if (i === 4) {
-    // Los que aparecen como reposts pero sin estarlo, lo que vamos a hacer es
-    // volver a hacer repost para luego correr el proceso normal.
-    await doRetweet({
-      language: PARAMETROS.language,
-      userName: PARAMETROS.userName,
-      ancestor: PARAMETROS.ancestor,
-    });
+    // Configuración para corrección de estados estancados (Re-Retweet)
+    parametrosPasar.colors = PARAMETROS.colors.col_post_02;
+    parametrosPasar.modoForceRetweet = true;
+    await iniciarObservadorReactivo(parametrosPasar);
   }
 }
 
+// Inicialización
 main({ i: 2 });
