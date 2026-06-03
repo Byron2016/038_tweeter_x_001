@@ -16,7 +16,7 @@ const PARAMETROS = {
     en: "Delete",
   },
   eliminPost: {
-    scrollNumber: 3,
+    scrollNumber: 2,
   },
 };
 
@@ -211,7 +211,7 @@ async function findUserCaretArray(
           if (!elementsCaret) {
             return canContinue;
           }
-          elementsCaret[0].style.backgroundColor = params.color;
+          elementsCaret[0].style.backgroundColor = params.colors;
           console.log(elementsCaret[0]);
 
           await ejecuteDelete({
@@ -358,6 +358,7 @@ async function eliminaPosts(params = { language, userName, ancestor }) {
     }
     window.scrollTo(0, document.body.scrollHeight);
     console.log("---------------");
+    //console.log("---scroll--- para counter --- ", counter, " de ", params.eliminPost.scrollNumber);
     console.log("---scroll--- para counter --- ", counter);
     console.log("---------------");
     await wait(10000);
