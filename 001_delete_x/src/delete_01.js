@@ -9,12 +9,12 @@
  * @type {Object}
  */
 const PARAMETROS = {
-  language: "es", // Idioma de la interfaz de X ("es" para español, "en" para inglés)
-  userName: "@YoSoloYoYmiPers", // Handle exacto del usuario a procesar
+  language: 'es', // Idioma de la interfaz de X ("es" para español, "en" para inglés)
+  userName: '@YoSoloYoYmiPers', // Handle exacto del usuario a procesar
   ancestor: 6,
   colors: {
-    col_post_01: "yellow", // Color de marcado para posts normales detectados
-    col_post_02: "red",    // Color de marcado para el flujo de re-retweet
+    col_post_01: 'yellow', // Color de marcado para posts normales detectados
+    col_post_02: 'red' // Color de marcado para el flujo de re-retweet
   },
   selectores: {
     caret: 'button[data-testid="caret"]',
@@ -27,17 +27,17 @@ const PARAMETROS = {
     unretweetBtn: 'button[data-testid="unretweet"]'
   },
   textToSearch: {
-    es: "Eliminar",
-    en: "Delete",
+    es: 'Eliminar',
+    en: 'Delete'
   },
   eliminPost: {
-    scrollNumber: 2, // Número de lotes procesados antes de pedir confirmación al usuario
+    scrollNumber: 2 // Número de lotes procesados antes de pedir confirmación al usuario
   },
   delays: {
-    clickAccion: 800,         
-    esperaConfirmar: 1200,     
-    esperaProcesamiento: 1500, 
-    esperaScroll: 2500         
+    clickAccion: 800,
+    esperaConfirmar: 1200,
+    esperaProcesamiento: 1500,
+    esperaScroll: 2500
   }
 };
 
@@ -84,7 +84,7 @@ function obtenerTextoMenu(nodoDropdown) {
     const texto = item.textContent?.trim();
     if (texto) return texto;
   }
-  return "";
+  return '';
 }
 
 // ==========================================
@@ -102,7 +102,7 @@ function nextPhoto({ photoSecuential = 0, photoGridPos = 0 } = {}) {
   const elemToFind = `verticalGridItem-${photoSecuential}-profile-grid-${photoGridPos}`;
   const container = document.getElementById(elemToFind);
   if (!container) return null;
-  const elemFinded = container.getElementsByTagName("a");
+  const elemFinded = container.getElementsByTagName('a');
   return elemFinded.length ? elemFinded[0] : null;
 }
 
@@ -114,7 +114,7 @@ function nextPhoto({ photoSecuential = 0, photoGridPos = 0 } = {}) {
  * @param {number} [params.ancestor=2] - Niveles a subir para hallar el contenedor común antes del caret.
  * @returns {HTMLElement|null} El nodo del botón caret o null si no se localiza.
  */
-function findUserCaret({ userName = "@userName", color = "yellow", ancestor = 2 } = {}) {
+function findUserCaret({ userName = '@userName', color = 'yellow', ancestor = 2 } = {}) {
   let userCaret = null;
   for (const d of document.querySelectorAll('div[data-testid="User-Name"]')) {
     const text = d.textContent;
@@ -137,7 +137,7 @@ function findUserCaret({ userName = "@userName", color = "yellow", ancestor = 2 
  * @param {string} [params.language="es"] - Idioma de la interfaz actual de X.
  * @returns {Promise<void|null>} Retorna null si el nodo es inválido, de lo contrario ejecuta el proceso asíncrono.
  */
-async function findCaretDos({ userCaret, language = "es" } = {}) {
+async function findCaretDos({ userCaret, language = 'es' } = {}) {
   if (!userCaret) return null;
   const textToSearch = PARAMETROS.textToSearch[language] || PARAMETROS.textToSearch.es;
   for (const d of userCaret.querySelectorAll(PARAMETROS.selectores.caret)) {
@@ -166,12 +166,12 @@ async function findCaretDos({ userCaret, language = "es" } = {}) {
  * @param {string} [params.userName="@userName"] - Handle del usuario dueño de las fotos.
  * @returns {Promise<void>}
  */
-async function removePhotos({ i = 60, j = 0, language = "es", userName = "@userName" } = {}) {
+async function removePhotos({ i = 60, j = 0, language = 'es', userName = '@userName' } = {}) {
   const total = i;
   let next = nextPhoto({ photoSecuential: i, photoGridPos: j });
   while (next) {
     next.click();
-    next.style.backgroundColor = "yellow";
+    next.style.backgroundColor = 'yellow';
     await wait(PARAMETROS.delays.esperaConfirmar);
     console.log(`Eliminando foto ${i} de ${total}`);
     const userCaret = findUserCaret({ userName });
@@ -203,10 +203,10 @@ let batchCounter = 0;
  * @global
  * @type {number|null} Identificador del temporizador Watchdog de resguardo asíncrono.
  */
-let watchdogTimer = null; 
+let watchdogTimer = null;
 
 /**
- * Evalúa individualmente un nodo de tipo tweet (`cellInnerDiv`). Determina de manera reactiva 
+ * Evalúa individualmente un nodo de tipo tweet (`cellInnerDiv`). Determina de manera reactiva
  * si corresponde a un contenido propio para borrarlo o a un retweet para deshacerlo.
  * * @param {HTMLElement} cellNode - Nodo nativo del DOM correspondiente a la celda del tweet.
  * @param {Object} params - Parámetros operativos heredados del orquestador.
@@ -219,60 +219,70 @@ let watchdogTimer = null;
  */
 async function procesarNodoPost(cellNode, params) {
   // Optimización de rendimiento reactivo: ignora elementos ya descartados del viewport visual
-  if (cellNode.style.display === "none") return;
-  
+  if (cellNode.style.display === 'none') return;
+
   const text = cellNode.textContent;
   if (!text) return;
 
   // Caso 1: Es un Post o una Respuesta realizada por tu usuario
   if (text.includes(params.userName)) {
-    console.log("Post/Respuesta propia detectada reactivamente: ", text.substring(0, 60) + "...");
+    console.log('Post/Respuesta propia detectada reactivamente: ', text.substring(0, 60) + '...');
     const elementsCaret = cellNode.querySelectorAll(PARAMETROS.selectores.caret);
     if (elementsCaret.length) {
       elementsCaret[0].style.backgroundColor = params.colors;
       await ejecuteDelete({ userCaret: elementsCaret[0], language: params.language });
       await wait(PARAMETROS.delays.clickAccion);
-      
+
       /**
        * PATRÓN DE LIMPIEZA VERTICAL (previousElementSibling)
        * Uso de la API de nodos del navegador. Si este elemento es una respuesta propia (verde),
-       * inspeccionamos el nodo hermano inmediatamente anterior en el DOM para comprobar si es 
+       * inspeccionamos el nodo hermano inmediatamente anterior en el DOM para comprobar si es
        * la publicación original a la que se respondió (rojo) y ocultarla del flujo para liberar espacio.
        */
       const nodoAnterior = cellNode.previousElementSibling;
       if (nodoAnterior && nodoAnterior.matches(PARAMETROS.selectores.cellInner)) {
-        console.log("[Interfaz] Ocultando el post original al que se respondió para liberar espacio.");
-        nodoAnterior.style.display = "none";
+        console.log(
+          '[Interfaz] Ocultando el post original al que se respondió para liberar espacio.'
+        );
+        nodoAnterior.style.display = 'none';
       }
 
       // Oculta el contenedor de la respuesta propia recién eliminada
-      console.log("[Interfaz] Ocultando respuesta borrada.");
-      cellNode.style.display = "none";
+      console.log('[Interfaz] Ocultando respuesta borrada.');
+      cellNode.style.display = 'none';
     }
-  } 
+  }
   // Caso 2: Es una publicación compartida (Retweet)
-  else if (params.modoRetweet && text.includes("Reposteaste")) {
-    console.log("Retweet detectado reactivamente.");
+  else if (params.modoRetweet && text.includes('Reposteaste')) {
+    console.log('Retweet detectado reactivamente.');
     const elementsButtonUnRetweet = cellNode.querySelectorAll(PARAMETROS.selectores.unretweetBtn);
     if (elementsButtonUnRetweet.length) {
       elementsButtonUnRetweet[0].style.backgroundColor = params.colors;
-      const exito = await ejecutaDeleteRetweets({ unRetweet: elementsButtonUnRetweet[0], language: params.language, color: params.colors });
+      const exito = await ejecutaDeleteRetweets({
+        unRetweet: elementsButtonUnRetweet[0],
+        language: params.language,
+        color: params.colors
+      });
       await wait(PARAMETROS.delays.clickAccion);
-      
+
       // Si la API de X confirmó la remoción, ocultamos la celda para colapsar la pantalla hacia arriba
       if (exito) {
-        console.log("[Interfaz] Ocultando retweet eliminado.");
-        cellNode.style.display = "none";
+        console.log('[Interfaz] Ocultando retweet eliminado.');
+        cellNode.style.display = 'none';
       }
     }
   }
   // Caso 4: Forzar Re-Retweet (Corrección de estados inconsistentes en la plataforma)
-  else if (params.modoForceRetweet && text.includes("Reposteaste")) {
-    console.log("Forzando re-retweet reactivamente...");
+  else if (params.modoForceRetweet && text.includes('Reposteaste')) {
+    console.log('Forzando re-retweet reactivamente...');
     const elementsButtonDoRetweet = cellNode.querySelectorAll(PARAMETROS.selectores.retweetBtn);
     if (elementsButtonDoRetweet.length) {
       elementsButtonDoRetweet[0].style.backgroundColor = params.colors;
-      await ejecutaDoRetweets({ doRetweet: elementsButtonDoRetweet[0], language: params.language, color: params.colors });
+      await ejecutaDoRetweets({
+        doRetweet: elementsButtonDoRetweet[0],
+        language: params.language,
+        color: params.colors
+      });
       await wait(PARAMETROS.delays.clickAccion);
     }
   }
@@ -291,7 +301,9 @@ async function ejecutaDeleteRetweets(params) {
     console.log(`Eliminando retweet`, params.unRetweet);
     params.unRetweet.click();
     await wait(PARAMETROS.delays.esperaProcesamiento);
-    const elementsUnRetweetConfirm = document.querySelectorAll(PARAMETROS.selectores.unretweetConfirm);
+    const elementsUnRetweetConfirm = document.querySelectorAll(
+      PARAMETROS.selectores.unretweetConfirm
+    );
     if (!elementsUnRetweetConfirm.length) return false;
     for (const c of elementsUnRetweetConfirm) {
       c.style.backgroundColor = params.color;
@@ -300,7 +312,7 @@ async function ejecutaDeleteRetweets(params) {
     }
     canContinue = true;
   } catch (error) {
-    console.error("Error en ejecutaDeleteRetweets:", error);
+    console.error('Error en ejecutaDeleteRetweets:', error);
   }
   return canContinue;
 }
@@ -348,7 +360,9 @@ async function ejecutaDoRetweets(params) {
     console.log(`Ejecutando retweet de ajuste`, params.doRetweet);
     params.doRetweet.click();
     await wait(PARAMETROS.delays.esperaProcesamiento);
-    const elementsDoRetweetConfirm = document.querySelectorAll(PARAMETROS.selectores.retweetConfirm);
+    const elementsDoRetweetConfirm = document.querySelectorAll(
+      PARAMETROS.selectores.retweetConfirm
+    );
     if (!elementsDoRetweetConfirm.length) return 0;
     for (const c of elementsDoRetweetConfirm) {
       c.style.backgroundColor = params.color;
@@ -357,7 +371,7 @@ async function ejecutaDoRetweets(params) {
     }
     canContinue = true;
   } catch (error) {
-    console.error("Error en ejecutaDoRetweets:", error);
+    console.error('Error en ejecutaDoRetweets:', error);
   }
   return canContinue;
 }
@@ -373,9 +387,9 @@ async function ejecutaDoRetweets(params) {
  * @returns {number} Retorna 1 si el usuario presiona "Aceptar", o 0 si presiona "Cancelar".
  */
 function Confirmar({ confirmarCase }) {
-  let text = "";
-  if (confirmarCase === "Continuar") {
-    text = "¿Desea continuar con el siguiente bloque de eliminación?";
+  let text = '';
+  if (confirmarCase === 'Continuar') {
+    text = '¿Desea continuar con el siguiente bloque de eliminación?';
   }
   return confirm(text) ? 1 : 0;
 }
@@ -386,7 +400,7 @@ function Confirmar({ confirmarCase }) {
  * @returns {Promise<void>}
  */
 async function forzarCargaDinamicaPorInercia() {
-  console.log("[Seguridad] Forzando inercia de scroll para provocar reactividad...");
+  console.log('[Seguridad] Forzando inercia de scroll para provocar reactividad...');
   window.scrollBy(0, -150);
   await wait(400);
   window.scrollTo(0, document.body.scrollHeight);
@@ -403,11 +417,11 @@ async function forzarCargaDinamicaPorInercia() {
 async function iniciarObservadorReactivo(params) {
   // Nodo raíz del documento que encapsula el feed dinámico
   const targetNode = document.querySelector('main') || document.body;
-  console.log("Iniciando patrón de reactividad sobre el DOM...");
+  console.log('Iniciando patrón de reactividad sobre el DOM...');
 
   /**
    * MECANISMO WATCHDOG (Resguardo de Asincronía)
-   * Si tras un scroll hacia abajo la red se ralentiza y el DOM no genera mutaciones de inserción, 
+   * Si tras un scroll hacia abajo la red se ralentiza y el DOM no genera mutaciones de inserción,
    * el script quedaría congelado. Este temporizador actúa a los 5 segundos de inactividad absoluta,
    * llamando a una fuerza de inercia para despertar al framework de X.
    */
@@ -433,10 +447,9 @@ async function iniciarObservadorReactivo(params) {
        * Aísla las mutaciones exclusivamente orientadas a la inserción o remoción física de nodos HTML.
        */
       if (mutation.type === 'childList' && mutation.addedNodes.length) {
-        mutation.addedNodes.forEach(node => {
+        mutation.addedNodes.forEach((node) => {
           // Validar que el nodo inyectado sea de tipo ELEMENTO (Node.ELEMENT_NODE === 1) y no texto plano
           if (node.nodeType === Node.ELEMENT_NODE) {
-            
             /**
              * Validación nativa: .matches() (API Element.prototype.matches)
              * Verifica si el elemento recién inyectado coincide exactamente con el selector de posts ('cellInnerDiv').
@@ -446,7 +459,7 @@ async function iniciarObservadorReactivo(params) {
             } else {
               // Si X inyectó un contenedor envoltorio secundario, buscamos sus descendientes internos válidos
               const hijosGrid = node.querySelectorAll(PARAMETROS.selectores.cellInner);
-              hijosGrid.forEach(hijo => nuevosPostsDetectados.push(hijo));
+              hijosGrid.forEach((hijo) => nuevosPostsDetectados.push(hijo));
             }
           }
         });
@@ -456,7 +469,7 @@ async function iniciarObservadorReactivo(params) {
     // Si se descubren nuevas celdas válidas en la mutación, se inicia su limpieza controlada
     if (nuevosPostsDetectados.length > 0) {
       if (watchdogTimer) clearTimeout(watchdogTimer); // Detiene el resguardo mientras modificamos el DOM de forma segura
-      
+
       /**
        * CONTROL DE RECURSIVIDAD DESBORDADA: .disconnect() (API MutationObserver)
        * APAGADO TEMPORAL DETECTOR: Desconecta el observador antes de clickear o alterar los elementos.
@@ -464,7 +477,7 @@ async function iniciarObservadorReactivo(params) {
        * haciendo que el observador se llame a sí mismo de manera infinita hasta colapsar la memoria de la pestaña.
        */
       selectorObserver.disconnect();
-      
+
       console.log(`[Reactivo] Lote de ${nuevosPostsDetectados.length} elementos detectados.`);
       for (const postNode of nuevosPostsDetectados) {
         await procesarNodoPost(postNode, params);
@@ -474,7 +487,7 @@ async function iniciarObservadorReactivo(params) {
 
       // Evalúa los límites de scroll configurados para dar pausas al usuario
       if (batchCounter >= PARAMETROS.eliminPost.scrollNumber) {
-        const continuar = Confirmar({ confirmarCase: "Continuar" });
+        const continuar = Confirmar({ confirmarCase: 'Continuar' });
         if (continuar === 1) {
           batchCounter = 0;
         } else {
@@ -487,7 +500,7 @@ async function iniciarObservadorReactivo(params) {
       // Desplaza la pantalla para inducir al motor de X a renderizar más contenido en el DOM
       window.scrollTo(0, document.body.scrollHeight);
       await wait(PARAMETROS.delays.esperaScroll);
-      
+
       // Reactiva el radar una vez completadas las acciones lógicas y estabilizada la pantalla
       activarEscucha();
     }
@@ -545,7 +558,12 @@ async function main({ i = 1 }) {
   };
 
   if (i === 1) {
-    await removePhotos({ i: 25, j: 0, language: PARAMETROS.language, userName: PARAMETROS.userName });
+    await removePhotos({
+      i: 25,
+      j: 0,
+      language: PARAMETROS.language,
+      userName: PARAMETROS.userName
+    });
   }
   if (i === 2) {
     parametrosPasar.modoRetweet = true;
