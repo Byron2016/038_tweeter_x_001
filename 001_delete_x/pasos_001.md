@@ -1,6 +1,6 @@
 # Incorporación del Patrón de Reactividad en Scripts de Automatización para X (Twitter)
 
-Las interfaces web modernas (como la de X) se construyen sobre Single Page Applications (SPA) altamente dinámicas. Cuando un script automatizado depende exclusivamente de temporizadores ciegos (`setInterval` o `setTimeout`), suele sufrir problemas de sincronización, consumo innecesario de recursos o fallos si la red se ralentiza. 
+Las interfaces web modernas (como la de X) se construyen sobre Single Page Applications (SPA) altamente dinámicas. Cuando un script automatizado depende exclusivamente de temporizadores ciegos (`setInterval` o `setTimeout`), suele sufrir problemas de sincronización, consumo innecesario de recursos o fallos si la red se ralentiza.
 
 La solución óptima para interactuar con este tipo de plataformas en la consola del navegador es migrar hacia un **patrón de reactividad** utilizando la API nativa **`MutationObserver`**.
 
@@ -8,12 +8,13 @@ La solución óptima para interactuar con este tipo de plataformas en la consola
 
 ## 1. ¿Qué es y por qué usar un enfoque reactivo?
 
-* **El enfoque tradicional (No reactivo):** Utiliza un bucle que ejecuta un scroll y espera un tiempo arbitrariamente largo (por ejemplo, 10 segundos) para intentar capturar nuevos elementos en el DOM. Si los elementos tardan más en cargar, el script falla; si cargan antes, se pierde tiempo valioso.
-* **El enfoque reactivo (`MutationObserver`):** El script se convierte en un "oyente pasivo". Se suscribe a los cambios del árbol del DOM y se activa de forma inmediata e idónea en el milisegundo exacto en que X renderiza un nuevo bloque de posts (`cellInnerDiv`).
+- **El enfoque tradicional (No reactivo):** Utiliza un bucle que ejecuta un scroll y espera un tiempo arbitrariamente largo (por ejemplo, 10 segundos) para intentar capturar nuevos elementos en el DOM. Si los elementos tardan más en cargar, el script falla; si cargan antes, se pierde tiempo valioso.
+- **El enfoque reactivo (`MutationObserver`):** El script se convierte en un "oyente pasivo". Se suscribe a los cambios del árbol del DOM y se activa de forma inmediata e idónea en el milisegundo exacto en que X renderiza un nuevo bloque de posts (`cellInnerDiv`).
 
 ### Ventajas operativas:
+
 1. **Eficiencia de CPU:** El navegador no gasta ciclos buscando elementos continuamente cuando la pantalla está estática.
-2. **Precisión Quirúrgica:** Elimina las condiciones de carrera (*race conditions*) donde el script intenta hacer clic en un botón que el framework de la página ya destruyó o reemplazó.
+2. **Precisión Quirúrgica:** Elimina las condiciones de carrera (_race conditions_) donde el script intenta hacer clic en un botón que el framework de la página ya destruyó o reemplazó.
 3. **Fluidez Adaptativa:** El scroll y la carga de nuevos elementos actúan como el disparador natural del script, adaptándose a la velocidad de tu conexión y hardware.
 
 ---
@@ -39,12 +40,12 @@ A continuación se presenta el script unificado e integrado con el patrón `Muta
  * Centraliza selectores, textos de idioma, configuraciones de scroll y tiempos de espera.
  */
 const PARAMETROS = {
-  language: "es", 
-  userName: "@userName en X", 
+  language: 'es',
+  userName: '@userName en X',
   ancestor: 6,
   colors: {
-    col_post_01: "yellow", 
-    col_post_02: "red",    
+    col_post_01: 'yellow',
+    col_post_02: 'red'
   },
   selectores: {
     caret: 'button[data-testid="caret"]',
@@ -57,17 +58,17 @@ const PARAMETROS = {
     unretweetBtn: 'button[data-testid="unretweet"]'
   },
   textToSearch: {
-    es: "Eliminar",
-    en: "Delete",
+    es: 'Eliminar',
+    en: 'Delete'
   },
   eliminPost: {
-    scrollNumber: 2, 
+    scrollNumber: 2
   },
   delays: {
-    clickAccion: 800,         
-    esperaConfirmar: 1200,     
-    esperaProcesamiento: 1500, 
-    esperaScroll: 2500         
+    clickAccion: 800,
+    esperaConfirmar: 1200,
+    esperaProcesamiento: 1500,
+    esperaScroll: 2500
   }
 };
 
@@ -92,18 +93,18 @@ function obtenerTextoMenu(nodoDropdown) {
     const texto = item.textContent?.trim();
     if (texto) return texto;
   }
-  return "";
+  return '';
 }
 
 function nextPhoto({ photoSecuential = 0, photoGridPos = 0 } = {}) {
   const elemToFind = `verticalGridItem-${photoSecuential}-profile-grid-${photoGridPos}`;
   const container = document.getElementById(elemToFind);
   if (!container) return null;
-  const elemFinded = container.getElementsByTagName("a");
+  const elemFinded = container.getElementsByTagName('a');
   return elemFinded.length ? elemFinded[0] : null;
 }
 
-function findUserCaret({ userName = "@userName", color = "yellow", ancestor = 2 } = {}) {
+function findUserCaret({ userName = '@userName', color = 'yellow', ancestor = 2 } = {}) {
   let userCaret = null;
   for (const d of document.querySelectorAll('div[data-testid="User-Name"]')) {
     const text = d.textContent;
@@ -119,7 +120,7 @@ function findUserCaret({ userName = "@userName", color = "yellow", ancestor = 2 
   return userCaret;
 }
 
-async function findCaretDos({ userCaret, language = "es" } = {}) {
+async function findCaretDos({ userCaret, language = 'es' } = {}) {
   if (!userCaret) return null;
   const textToSearch = PARAMETROS.textToSearch[language] || PARAMETROS.textToSearch.es;
   for (const d of userCaret.querySelectorAll(PARAMETROS.selectores.caret)) {
@@ -139,12 +140,12 @@ async function findCaretDos({ userCaret, language = "es" } = {}) {
   }
 }
 
-async function removePhotos({ i = 60, j = 0, language = "es", userName = "@userName" } = {}) {
+async function removePhotos({ i = 60, j = 0, language = 'es', userName = '@userName' } = {}) {
   const total = i;
   let next = nextPhoto({ photoSecuential: i, photoGridPos: j });
   while (next) {
     next.click();
-    next.style.backgroundColor = "yellow";
+    next.style.backgroundColor = 'yellow';
     await wait(PARAMETROS.delays.esperaConfirmar);
     console.log(`Eliminando foto ${i} de ${total}`);
     const userCaret = findUserCaret({ userName });
@@ -164,29 +165,35 @@ async function procesarNodoPost(cellNode, params) {
   if (!text) return;
 
   if (text.includes(params.userName)) {
-    console.log("Post propio detectado reactivamente: ", text.substring(0, 60) + "...");
+    console.log('Post propio detectado reactivamente: ', text.substring(0, 60) + '...');
     const elementsCaret = cellNode.querySelectorAll(PARAMETROS.selectores.caret);
     if (elementsCaret.length) {
       elementsCaret[0].style.backgroundColor = params.colors;
       await ejecuteDelete({ userCaret: elementsCaret[0], language: params.language });
       await wait(PARAMETROS.delays.clickAccion);
     }
-  } 
-  else if (params.modoRetweet && text.includes("Reposteaste")) {
-    console.log("Retweet detectado reactivamente.");
+  } else if (params.modoRetweet && text.includes('Reposteaste')) {
+    console.log('Retweet detectado reactivamente.');
     const elementsButtonUnRetweet = cellNode.querySelectorAll(PARAMETROS.selectores.unretweetBtn);
     if (elementsButtonUnRetweet.length) {
       elementsButtonUnRetweet[0].style.backgroundColor = params.colors;
-      await ejecutaDeleteRetweets({ unRetweet: elementsButtonUnRetweet[0], language: params.language, color: params.colors });
+      await ejecutaDeleteRetweets({
+        unRetweet: elementsButtonUnRetweet[0],
+        language: params.language,
+        color: params.colors
+      });
       await wait(PARAMETROS.delays.clickAccion);
     }
-  }
-  else if (params.modoForceRetweet && text.includes("Reposteaste")) {
-    console.log("Forzando re-retweet reactivamente...");
+  } else if (params.modoForceRetweet && text.includes('Reposteaste')) {
+    console.log('Forzando re-retweet reactivamente...');
     const elementsButtonDoRetweet = cellNode.querySelectorAll(PARAMETROS.selectores.retweetBtn);
     if (elementsButtonDoRetweet.length) {
       elementsButtonDoRetweet[0].style.backgroundColor = params.colors;
-      await ejecutaDoRetweets({ doRetweet: elementsButtonDoRetweet[0], language: params.language, color: params.colors });
+      await ejecutaDoRetweets({
+        doRetweet: elementsButtonDoRetweet[0],
+        language: params.language,
+        color: params.colors
+      });
       await wait(PARAMETROS.delays.clickAccion);
     }
   }
@@ -198,7 +205,9 @@ async function ejecutaDeleteRetweets(params) {
     console.log(`Eliminando retweet`, params.unRetweet);
     params.unRetweet.click();
     await wait(PARAMETROS.delays.esperaProcesamiento);
-    const elementsUnRetweetConfirm = document.querySelectorAll(PARAMETROS.selectores.unretweetConfirm);
+    const elementsUnRetweetConfirm = document.querySelectorAll(
+      PARAMETROS.selectores.unretweetConfirm
+    );
     if (!elementsUnRetweetConfirm.length) return 0;
     for (const c of elementsUnRetweetConfirm) {
       c.style.backgroundColor = params.color;
@@ -207,7 +216,7 @@ async function ejecutaDeleteRetweets(params) {
     }
     canContinue = true;
   } catch (error) {
-    console.error("Error en ejecutaDeleteRetweets:", error);
+    console.error('Error en ejecutaDeleteRetweets:', error);
   }
   return canContinue;
 }
@@ -240,7 +249,9 @@ async function ejecutaDoRetweets(params) {
     console.log(`Ejecutando retweet de ajuste`, params.doRetweet);
     params.doRetweet.click();
     await wait(PARAMETROS.delays.esperaProcesamiento);
-    const elementsDoRetweetConfirm = document.querySelectorAll(PARAMETROS.selectores.retweetConfirm);
+    const elementsDoRetweetConfirm = document.querySelectorAll(
+      PARAMETROS.selectores.retweetConfirm
+    );
     if (!elementsDoRetweetConfirm.length) return 0;
     for (const c of elementsDoRetweetConfirm) {
       c.style.backgroundColor = params.color;
@@ -249,34 +260,34 @@ async function ejecutaDoRetweets(params) {
     }
     canContinue = true;
   } catch (error) {
-    console.error("Error en ejecutaDoRetweets:", error);
+    console.error('Error en ejecutaDoRetweets:', error);
   }
   return canContinue;
 }
 
 function Confirmar({ confirmarCase }) {
-  let text = "";
-  if (confirmarCase === "Continuar") {
-    text = "¿Desea continuar con el siguiente bloque de eliminación?";
+  let text = '';
+  if (confirmarCase === 'Continuar') {
+    text = '¿Desea continuar con el siguiente bloque de eliminación?';
   }
   return confirm(text) ? 1 : 0;
 }
 
 async function iniciarObservadorReactivo(params) {
   const targetNode = document.querySelector('main') || document.body;
-  console.log("Iniciando patrón de reactividad...");
+  console.log('Iniciando patrón de reactividad...');
 
   const callbackMutaciones = async (mutationsList) => {
     let nuevosPostsDetectados = [];
     for (const mutation of mutationsList) {
       if (mutation.type === 'childList' && mutation.addedNodes.length) {
-        mutation.addedNodes.forEach(node => {
+        mutation.addedNodes.forEach((node) => {
           if (node.nodeType === Node.ELEMENT_NODE) {
             if (node.matches(PARAMETROS.selectores.cellInner)) {
               nuevosPostsDetectados.push(node);
             } else {
               const hijosGrid = node.querySelectorAll(PARAMETROS.selectores.cellInner);
-              hijosGrid.forEach(hijo => nuevosPostsDetectados.push(hijo));
+              hijosGrid.forEach((hijo) => nuevosPostsDetectados.push(hijo));
             }
           }
         });
@@ -291,7 +302,7 @@ async function iniciarObservadorReactivo(params) {
       }
       batchCounter++;
       if (batchCounter >= PARAMETROS.eliminPost.scrollNumber) {
-        const continuar = Confirmar({ confirmarCase: "Continuar" });
+        const continuar = Confirmar({ confirmarCase: 'Continuar' });
         if (continuar === 1) {
           batchCounter = 0;
         } else {
@@ -331,7 +342,12 @@ async function main({ i = 1 }) {
     modoForceRetweet: false
   };
   if (i === 1) {
-    await removePhotos({ i: 25, j: 0, language: PARAMETROS.language, userName: PARAMETROS.userName });
+    await removePhotos({
+      i: 25,
+      j: 0,
+      language: PARAMETROS.language,
+      userName: PARAMETROS.userName
+    });
   }
   if (i === 2) {
     parametrosPasar.modoRetweet = true;
@@ -355,9 +371,9 @@ Dentro de la función `iniciarObservadorReactivo(params)`, la línea de código 
 
 ## 1. ¿Qué es `mutationsList`?
 
-`mutationsList` es un **arreglo (array) nativo de JavaScript** compuesto por objetos de tipo `MutationRecord`. 
+`mutationsList` es un **arreglo (array) nativo de JavaScript** compuesto por objetos de tipo `MutationRecord`.
 
-Cuando configuras un `MutationObserver` para escuchar los cambios de una página web, el navegador no ejecuta la función de aviso de forma individual por cada micro-cambio aislado, ya que esto saturaría el hilo principal de la pestaña (especialmente en plataformas de scroll infinito como X). En su lugar, el navegador agrupa todas las modificaciones que ocurren simultáneamente en un mismo ciclo de renderizado (un *tick*) y se las entrega juntas al script dentro de esta lista.
+Cuando configuras un `MutationObserver` para escuchar los cambios de una página web, el navegador no ejecuta la función de aviso de forma individual por cada micro-cambio aislado, ya que esto saturaría el hilo principal de la pestaña (especialmente en plataformas de scroll infinito como X). En su lugar, el navegador agrupa todas las modificaciones que ocurren simultáneamente en un mismo ciclo de renderizado (un _tick_) y se las entrega juntas al script dentro de esta lista.
 
 ---
 
@@ -365,9 +381,9 @@ Cuando configuras un `MutationObserver` para escuchar los cambios de una página
 
 Cada objeto (`MutationRecord`) contenido dentro de `mutationsList` describe detalladamente qué ocurrió en el árbol de nodos. Las propiedades más importantes que lee nuestro script son:
 
-* **`type`**: Define la naturaleza del cambio. En nuestro desarrollo filtramos por el tipo `"childList"`, el cual indica que se han añadido o removido nodos hijos del árbol (la acción típica que realiza la Single Page Application de X al inyectar nuevos tweets en la *timeline*).
-* **`addedNodes`**: Contiene una colección (`NodeList`) de los elementos HTML específicos que acaban de ser insertados en la pantalla. Es la fuente de donde extraemos los posts.
-* **`target`**: El nodo contenedor del DOM donde sucedieron las inserciones o modificaciones.
+- **`type`**: Define la naturaleza del cambio. En nuestro desarrollo filtramos por el tipo `"childList"`, el cual indica que se han añadido o removido nodos hijos del árbol (la acción típica que realiza la Single Page Application de X al inyectar nuevos tweets en la _timeline_).
+- **`addedNodes`**: Contiene una colección (`NodeList`) de los elementos HTML específicos que acaban de ser insertados en la pantalla. Es la fuente de donde extraemos los posts.
+- **`target`**: El nodo contenedor del DOM donde sucedieron las inserciones o modificaciones.
 
 ---
 
@@ -378,21 +394,18 @@ El script utiliza un bucle para inspeccionar el contenido de `mutationsList` y p
 ```javascript
 // El navegador entrega el paquete con todas las mutaciones detectadas
 for (const mutation of mutationsList) {
-  
   // 1. Validación de seguridad: ¿Es una inserción de nodos hijos con elementos nuevos?
   if (mutation.type === 'childList' && mutation.addedNodes.length) {
-    
     // 2. Analizamos cada uno de los nodos que se acaban de renderizar en el DOM
-    mutation.addedNodes.forEach(node => {
+    mutation.addedNodes.forEach((node) => {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        
         // 3. ¿El nodo coincide exactamente con la estructura de un post (cellInnerDiv)?
         if (node.matches(PARAMETROS.selectores.cellInner)) {
           nuevosPostsDetectados.push(node); // Lo añadimos al lote de limpieza
         } else {
           // Si X encapsuló los elementos en un contenedor mayor, buscamos los posts internamente
           const hijosGrid = node.querySelectorAll(PARAMETROS.selectores.cellInner);
-          hijosGrid.forEach(hijo => nuevosPostsDetectados.push(hijo));
+          hijosGrid.forEach((hijo) => nuevosPostsDetectados.push(hijo));
         }
       }
     });
@@ -411,8 +424,9 @@ Al utilizar la instrucción `new MutationObserver(callbackMutaciones)`, estamos 
 **Sí, es completamente nativo.** No forma parte de ninguna librería externa (como jQuery o Axios) ni de frameworks modernos (como React, Angular o Vue). Es una **API estándar de la plataforma web** (Web API).
 
 Al ser una característica nativa del navegador:
-* **No requiere importaciones:** Está disponible globalmente en el entorno de ejecución bajo el objeto `window` (puedes acceder a él directamente escribiendo `MutationObserver`).
-* **Soporte universal:** Es compatible con el 100% de los navegadores modernos (Chrome, Firefox, Edge, Safari, Brave, Opera) y está completamente estandarizado desde hace más de una década.
+
+- **No requiere importaciones:** Está disponible globalmente en el entorno de ejecución bajo el objeto `window` (puedes acceder a él directamente escribiendo `MutationObserver`).
+- **Soporte universal:** Es compatible con el 100% de los navegadores modernos (Chrome, Firefox, Edge, Safari, Brave, Opera) y está completamente estandarizado desde hace más de una década.
 
 Técnicamente, aunque se escribe y ejecuta con código JavaScript, su especificación oficial pertenece al estándar del **DOM (Document Object Model)**, el cual es administrado por los organismos reguladores de la web (W3C y WHATWG).
 
