@@ -1,7 +1,7 @@
 /**
  * Estos script funcionarios, elimina los repost 
  * Hay que estar en la pestaña Reposts de X
- * 
+ * Crea y devuelve new Promise(...): Permite usar await esperar(1000) dentro de una función async o encadenar .then(...) sin bloquear el hilo principal de JavaScript.
  */
 
 /**
@@ -41,6 +41,8 @@ function esVisible(el) {
 
 /**
  * Espera por polling hasta que `buscarFn` devuelva un elemento válido o venza `timeoutMs`.
+ * El polling (o sondeo periódico) es una técnica en la que un programa repite una comprobación a intervalos regulares hasta que se cumple una condición, aparece un resultado o se agota el tiempo límite.
+ * En una interfaz web o automatización del navegador, los elementos del DOM a veces no existen todavía cuando corre el código (por ejemplo, llegan tras una petición de red, una animación o un renderizado asíncrono). En lugar de "adivinar" con un tiempo fijo y cruzar los dedos, el polling pregunta cada cierto tiempo (intervaloMs): "¿Ya está listo?".
  * @template T
  * @param {() => T | null} buscarFn
  * @param {{ timeoutMs?: number, intervaloMs?: number }} [opciones]
