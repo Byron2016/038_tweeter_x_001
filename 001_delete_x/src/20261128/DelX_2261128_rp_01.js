@@ -1,6 +1,6 @@
 /**
  * Estos script funcionarios, elimina los repost 
- * 
+ * Hay que estar en la pestaña Reposts de X
  * 
  */
 
@@ -234,8 +234,8 @@ async function deshacerRepostsConLimite({
 deshacerRepostsConLimite({
   color: 'yellow',
   delayEntreAccionesMs: 1200,
-  maxEliminaciones: 5,
-  loteCada: 2,
+  maxEliminaciones: 100,
+  loteCada: 50,
   maxIntentosSinNuevos: 4,
   esperaScrollMs: 1800,
 });
