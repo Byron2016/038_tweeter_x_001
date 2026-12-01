@@ -1,4 +1,10 @@
 /**
+ * Estos script funcionarios, pero ya no toca cada 7 post estar poniendo 
+ * que vuelva a hacer el trabajo, como era en el archivo DelX_posteados_20261128_01.js
+ * no se pudo probar su funcionamiento, me refiero al DelX_posteados_20261128_03.js
+ */
+
+/**
  * Pausa la ejecución durante `ms` milisegundos.
  * @param {number} ms
  * @returns {Promise<void>}
