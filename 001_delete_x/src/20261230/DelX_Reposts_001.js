@@ -1,6 +1,6 @@
 /**
  * Elimina Reposts
- * DelX_Reposts_20261229_001.js
+ * DelX_Reposts_20261230_001.js
  * 
  */
 
@@ -57,6 +57,19 @@ async function esperarElemento(buscarFn, { timeoutMs = 4000, intervaloMs = 100 }
 }
 
 /**
+ * Dispara una secuencia de eventos compatible con menús de Base UI / React y `.click()`.
+ * @param {HTMLElement} el
+ */
+function activarElementoMenu(el) {
+  const opts = { bubbles: true, cancelable: true, view: window };
+  el.dispatchEvent(new PointerEvent('pointerdown', opts));
+  el.dispatchEvent(new MouseEvent('mousedown', opts));
+  el.dispatchEvent(new PointerEvent('pointerup', opts));
+  el.dispatchEvent(new MouseEvent('mouseup', opts));
+  el.click();
+}
+
+/**
  * Busca los botones de retweet dentro de `div#urt:reposts:yosoloyoymipers`
  * y les aplica el color indicado.
  * @param {string} color
@@ -108,25 +121,49 @@ function buscarYPintarBotonesRetweet(color = 'yellow', textColor = 'black') {
  */
 async function hacerClicEnDeshacerRepost() {
   const itemDeshacer = await esperarElemento(() => {
-    const menuActivo = Array.from(
-      document.querySelectorAll('[role="menu"][data-slot="xds-menu-content"]')
-    ).find(esVisible);
+    const menusCandidatos = Array.from(
+      document.querySelectorAll(
+        [
+          '[role="menu"][data-slot="xds-menu-content"]',
+          '[role="menu"]',
+          '[data-slot*="menu"]',
+          '[data-base-ui-portal] [role="menu"]',
+        ].join(', ')
+      )
+    ).filter(esVisible);
 
-    if (!menuActivo) return null;
+    const alcance = menusCandidatos.length > 0 ? menusCandidatos : [document.body];
 
-    const items = Array.from(menuActivo.querySelectorAll('[role="menuitem"]'));
-    return items.find((item) => {
-      if (!esVisible(item)) return false;
-      return normalizarTexto(item).includes('deshacer repost');
-    });
+    for (const menu of alcance) {
+      const items = Array.from(
+        menu.querySelectorAll('[role="menuitem"], [role="option"], button, [tabindex]')
+      );
+      const match = items.find((item) => {
+        if (!esVisible(item)) return false;
+        const txt = normalizarTexto(item);
+        return (
+          txt.includes('deshacer repost') ||
+          txt.includes('undo repost') ||
+          txt.includes('deshacer retweet') ||
+          txt.includes('undo retweet')
+        );
+      });
+      if (match) return match;
+    }
+
+    return null;
   });
 
   if (!itemDeshacer) {
-    console.warn('No se encontró la opción "Deshacer repost" en el menú.');
+    const menusVisibles = Array.from(document.querySelectorAll('[role="menu"]')).filter(esVisible);
+    console.warn('No se encontró la opción "Deshacer repost" en el menú.', {
+      menusVisibles: menusVisibles.length,
+      textosMenus: menusVisibles.map((m) => normalizarTexto(m)),
+    });
     return false;
   }
 
-  itemDeshacer.click();
+  activarElementoMenu(/** @type {HTMLElement} */ (itemDeshacer));
   return true;
 }
 
@@ -206,7 +243,7 @@ async function deshacerRepostsConLimite({
 
       boton.scrollIntoView({ behavior: 'smooth', block: 'center' });
       await esperar(400);
-      boton.click();
+      activarElementoMenu(boton);
 
       const ok = await hacerClicEnDeshacerRepost();
       if (!ok) {
@@ -254,8 +291,8 @@ async function deshacerRepostsConLimite({
 deshacerRepostsConLimite({
   color: 'yellow',
   delayEntreAccionesMs: 1200,
-  maxEliminaciones: 50,
-  loteCada: 50,
+  maxEliminaciones: 20,
+  loteCada: 5,
   maxIntentosSinNuevos: 4,
   esperaScrollMs: 1800,
 });
